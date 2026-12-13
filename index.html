@@ -1,0 +1,1795 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport"
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#4f46e5">
+content="width=device-width, initial-scale=1.0">
+  <title>おてつだいお小遣い帳｜クラウド家族共有</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Tone.js (通知効果音生成用・外部音声ファイル不要) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <style>
+    .font-child { font-family: 'M PLUS Rounded 1c', sans-serif; }
+    .font-parent { font-family: 'Noto Sans JP', sans-serif; }
+    body { -webkit-tap-highlight-color: transparent; }
+
+    @keyframes slideDown {
+      0% { transform: translate(-50%, -100%); opacity: 0; }
+      100% { transform: translate(-50%, 0); opacity: 1; }
+    }
+    .toast-enter { animation: slideDown 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+    @keyframes pop {
+      0% { transform: scale(0.92); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop { animation: pop 0.22s ease-out forwards; }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-8px); }
+      40%, 80% { transform: translateX(8px); }
+    }
+    .animate-shake { animation: shake 0.35s ease-in-out; }
+
+    @keyframes flySend {
+      0% { transform: scale(0.8) translateY(10px); opacity: 0; }
+      30% { transform: scale(1.05) translateY(0); opacity: 1; }
+      80% { transform: scale(1) translateY(0); opacity: 1; }
+      100% { transform: scale(0.95) translateY(-10px); opacity: 0; }
+    }
+    .animate-fly-send { animation: flySend 2.2s ease-in-out forwards; }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-800">
+
+  <!-- ===================================================================== -->
+  <!-- 画面上部：リアルタイム通知トースト -->
+  <!-- ===================================================================== -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-11/12 max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- ===================================================================== -->
+  <!-- 1. トップ画面（役割選択・ログインゲート） -->
+  <!-- ===================================================================== -->
+  <div id="screen-gate" class="min-h-screen flex flex-col justify-between bg-gradient-to-b from-sky-50 via-white to-amber-50 p-4 sm:p-6 font-child">
+    <div class="max-w-lg w-full mx-auto my-auto py-4">
+      <!-- クラウド接続ステータス＆設定ボタンバー -->
+      <div class="flex items-center justify-between gap-2 mb-6 bg-white/90 backdrop-blur-xs px-3.5 py-2.5 rounded-2xl border border-slate-200/80 shadow-2xs">
+        <div id="gate-sync-status" class="flex items-center gap-2 text-xs font-extrabold text-slate-600">
+          <!-- JSで接続ステータス描画 -->
+        </div>
+        <button onclick="openCloudSettingsModal()" class="py-1.5 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-extrabold transition flex items-center gap-1.5 border border-indigo-200 shrink-0">
+          <i class="fa-solid fa-cloud-arrow-up"></i>
+          <span>クラウド設定</span>
+        </button>
+      </div>
+
+      <!-- ロゴ＆タイトル -->
+      <div class="text-center mb-7">
+        <div class="w-20 h-20 rounded-3xl bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center text-4xl shadow-lg shadow-amber-200 mx-auto mb-3">
+          <i class="fa-solid fa-coins"></i>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-800 tracking-tight">おてつだいお小遣い帳</h1>
+        <p class="text-sm text-slate-500 font-bold mt-1.5">どちらの画面を使いますか？</p>
+      </div>
+
+      <!-- 役割選択ボタン（2カード） -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+        <!-- こども画面へ -->
+        <button onclick="enterChildMode()" class="group bg-white hover:bg-sky-50 border-2 border-sky-200 hover:border-sky-400 rounded-3xl p-6 text-center shadow-md hover:shadow-xl transition active:scale-[0.98] flex flex-col items-center">
+          <div class="w-16 h-16 rounded-2xl bg-sky-100 text-sky-600 group-hover:scale-110 transition flex items-center justify-center text-3xl mb-3">
+            👧
+          </div>
+          <span class="text-lg font-extrabold text-slate-800 block">こども画面へ</span>
+          <span class="text-xs font-bold text-sky-600 mt-1 bg-sky-100/80 px-3 py-1 rounded-full">
+            おてつだいを申請する
+          </span>
+        </button>
+
+        <!-- 親画面へ（PINロック付き） -->
+        <button onclick="openPinModal()" class="group bg-white hover:bg-indigo-50 border-2 border-indigo-200 hover:border-indigo-400 rounded-3xl p-6 text-center shadow-md hover:shadow-xl transition active:scale-[0.98] flex flex-col items-center relative">
+          <span id="gate-pending-badge" class="hidden absolute top-3 right-3 bg-rose-500 text-white text-xs font-extrabold px-2.5 py-0.5 rounded-full shadow-xs">
+            0件待ち
+          </span>
+          <div class="w-16 h-16 rounded-2xl bg-indigo-100 text-indigo-700 group-hover:scale-110 transition flex items-center justify-center text-3xl mb-3">
+            👩
+          </div>
+          <span class="text-lg font-extrabold text-slate-800 block">親画面へ</span>
+          <span class="text-xs font-bold text-indigo-700 mt-1 bg-indigo-100/80 px-3 py-1 rounded-full flex items-center gap-1">
+            <i class="fa-solid fa-lock text-[10px]"></i> 保護者専用（PIN認証）
+          </span>
+        </button>
+      </div>
+
+      <!-- 下部ガイド＆テスト切替カード -->
+      <div class="bg-white/85 backdrop-blur-xs rounded-2xl p-4 border border-slate-200/80 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+          <span>
+            <i class="fa-solid fa-key text-indigo-500 mr-1"></i>
+            親画面PIN：<strong id="gate-pin-hint" class="font-mono text-slate-800 bg-slate-100 px-2 py-0.5 rounded">1234</strong>
+          </span>
+          <button onclick="openGuideModal()" class="text-indigo-600 hover:text-indigo-800 font-extrabold underline flex items-center gap-1">
+            <i class="fa-solid fa-circle-question"></i>
+            <span>別端末で共有する手順（Firebase）</span>
+          </button>
+        </div>
+
+        <div class="pt-2.5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button onclick="openCloudSettingsModal()" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs">
+            <i class="fa-solid fa-cloud"></i>
+            <span>Firebase設定・家族ID入力</span>
+          </button>
+          <button onclick="enterSplitTestMode()" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs">
+            <span>📱</span>
+            <span>1画面で親子並べてテスト</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 2. こども専用画面（単独表示モード） -->
+  <!-- ===================================================================== -->
+  <div id="screen-child" class="hidden min-h-screen bg-gradient-to-b from-sky-100 via-sky-50 to-amber-50/40 font-child pb-14">
+    <header class="bg-white/95 backdrop-blur-md sticky top-0 z-30 border-b-2 border-sky-100">
+      <div class="max-w-xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-10 h-10 rounded-2xl bg-sky-500 text-white flex items-center justify-center text-xl shadow-xs shrink-0">
+            👧
+          </span>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <h1 class="text-base sm:text-lg font-extrabold text-slate-800 leading-tight">こどもおてつだい</h1>
+              <span id="child-sync-badge" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full"></span>
+            </div>
+            <p class="text-xs font-bold text-sky-600" id="child-date-display">2026年12月13日(日)</p>
+          </div>
+        </div>
+
+        <button onclick="logoutToGate()" class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-600 text-xs font-extrabold transition flex items-center gap-1.5 border border-slate-200 shrink-0">
+          <i class="fa-solid fa-right-from-bracket"></i>
+          <span>もどる</span>
+        </button>
+      </div>
+    </header>
+
+    <main id="child-main-mount" class="max-w-xl mx-auto px-4 pt-5 space-y-6"></main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 3. 親（保護者）専用画面（PIN認証突破後のみ表示） -->
+  <!-- ===================================================================== -->
+  <div id="screen-parent" class="hidden min-h-screen bg-slate-100 font-parent pb-16">
+    <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+      <div class="max-w-2xl mx-auto px-4 py-3.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-indigo-500 text-white flex items-center justify-center text-base shrink-0">
+            <i class="fa-solid fa-user-shield"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-base sm:text-lg font-bold tracking-tight">保護者管理画面</h1>
+              <span id="parent-sync-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full"></span>
+            </div>
+            <p class="text-xs text-slate-400" id="parent-date-display">2026年12月13日(日)</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button onclick="openCloudSettingsModal()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-indigo-300 text-xs font-bold border border-slate-700" title="クラウド同期設定">
+            <i class="fa-solid fa-cloud"></i>
+          </button>
+          <button onclick="logoutToGate()" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 text-xs font-bold transition flex items-center gap-1.5 border border-slate-700">
+            <i class="fa-solid fa-lock"></i>
+            <span>ロック</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="parent-main-mount" class="max-w-2xl mx-auto px-4 pt-5 space-y-6"></main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 4. 親子2台並べてテストする（分割ビューモード） -->
+  <!-- ===================================================================== -->
+  <div id="screen-split" class="hidden min-h-screen bg-slate-800 flex flex-col">
+    <header class="bg-slate-950 text-white px-4 py-2.5 flex items-center justify-between border-b border-slate-800 sticky top-0 z-40">
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="bg-amber-500 text-slate-950 text-xs font-extrabold px-2.5 py-0.5 rounded-full">2台同時テスト</span>
+        <span id="split-sync-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full"></span>
+        <span class="text-xs text-slate-400 hidden sm:inline" id="split-date-display">2026年12月13日(日)</span>
+      </div>
+      <button onclick="logoutToGate()" class="py-1.5 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 flex items-center gap-1.5 shrink-0">
+        <i class="fa-solid fa-right-from-bracket"></i>
+        <span>戻る</span>
+      </button>
+    </header>
+
+    <div class="flex-1 max-w-6xl w-full mx-auto p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <!-- 左：子供のスマホ -->
+      <div class="bg-gradient-to-b from-sky-100 via-sky-50 to-amber-50/50 rounded-[2rem] border-[6px] border-slate-900 shadow-2xl overflow-hidden flex flex-col font-child">
+        <div class="bg-white/95 px-4 py-3 border-b-2 border-sky-100 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-xl">👧</span>
+            <span class="font-extrabold text-slate-800 text-sm">こどものスマホ画面</span>
+          </div>
+          <span class="text-[11px] font-bold bg-sky-100 text-sky-700 px-2.5 py-0.5 rounded-full">子供用UI</span>
+        </div>
+        <div id="split-child-mount" class="p-4 space-y-5 overflow-y-auto max-h-[78vh]"></div>
+      </div>
+
+      <!-- 右：親のスマホ -->
+      <div class="bg-slate-100 rounded-[2rem] border-[6px] border-slate-900 shadow-2xl overflow-hidden flex flex-col font-parent">
+        <div class="bg-slate-900 text-white px-4 py-3 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-xl">👩</span>
+            <span class="font-bold text-sm">親のスマホ画面（保護者用）</span>
+          </div>
+          <span id="split-parent-badge" class="text-[11px] font-bold bg-indigo-600 text-white px-2.5 py-0.5 rounded-full">
+            未承認 0件
+          </span>
+        </div>
+        <div id="split-parent-mount" class="p-4 space-y-5 overflow-y-auto max-h-[78vh]"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 5. 4桁暗証番号（PIN）入力モーダル（親画面ログイン用） -->
+  <!-- ===================================================================== -->
+  <div id="pin-modal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4 font-parent">
+    <div id="pin-modal-box" class="bg-white rounded-3xl max-w-xs w-full p-6 shadow-2xl animate-pop">
+      <div class="flex justify-between items-center mb-2">
+        <span class="text-xs font-bold text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full">
+          <i class="fa-solid fa-shield-halved mr-1"></i>保護者認証
+        </span>
+        <button onclick="closePinModal()" class="w-8 h-8 rounded-full text-slate-400 hover:bg-slate-100 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <h3 class="text-lg font-bold text-slate-800 text-center mt-2">暗証番号（4桁）を入力</h3>
+      <p id="pin-error-msg" class="text-xs text-center text-slate-500 mt-1 h-4">初期設定は「1234」です</p>
+
+      <div class="flex justify-center gap-3 my-5" id="pin-dots">
+        <span class="w-4 h-4 rounded-full border-2 border-indigo-400 bg-transparent transition"></span>
+        <span class="w-4 h-4 rounded-full border-2 border-indigo-400 bg-transparent transition"></span>
+        <span class="w-4 h-4 rounded-full border-2 border-indigo-400 bg-transparent transition"></span>
+        <span class="w-4 h-4 rounded-full border-2 border-indigo-400 bg-transparent transition"></span>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2.5 text-center select-none">
+        <button onclick="pressPinKey('1')" class="py-3.5 rounded-2xl bg-slate-100 hover:bg-indigo-50 active:bg-indigo-100 font-bold text-xl text-slate-800 transition">1</button>
+        <button onclick="pressPinKey('2')" class="py-3.5 rounded-2xl bg-slate-100 hover:bg-indigo-50 active:bg-indigo-100 font-bold text-xl text-slate-800 transition">2</button>
+        <button onclick="pressPinKey('3')" class="py-3.5 rounded-2xl bg-slate-100 hover:bg-indigo-50 active:bg-indigo-100 font-bold text-xl text-slate-800 transition">3</button>
+        <button onclick="pressPinKey('4')" class="py-3.5 rounded-2xl bg-slate-100 hover:bg-indigo-50 active:bg-indigo-100 font-bold text-xl text-slate-800 transition">4</button>
+        <button onclick="pressPinKey('5')" class="py-3.5 rounded-2xl bg-slate-100 hover:bg-indigo-50 active:bg-indigo-100 font-bold text-xl text-slate-800 transition">5</button>
+        <button onclick="pressPinKey('6')" class="py-3.5 rounded-2xl bg-slate-100 hover:bg-indigo-50 active:bg-indigo-100 font-bold text-xl text-slate-800 transition">6</button>
+        <button onclick="pressPinKey('7')" class="py-3.5 rounded-2xl bg-slate-100 hover:bg-indigo-50 active:bg-indigo-100 font-bold text-xl text-slate-800 transition">7</button>
+        <button onclick="pressPinKey('8')" class="py-3.5 rounded-2xl bg-slate-100 hover:bg-indigo-50 active:bg-indigo-100 font-bold text-xl text-slate-800 transition">8</button>
+        <button onclick="pressPinKey('9')" class="py-3.5 rounded-2xl bg-slate-100 hover:bg-indigo-50 active:bg-indigo-100 font-bold text-xl text-slate-800 transition">9</button>
+        <button onclick="clearPinInput()" class="py-3.5 rounded-2xl bg-slate-50 hover:bg-slate-200 font-bold text-xs text-slate-500 transition">クリア</button>
+        <button onclick="pressPinKey('0')" class="py-3.5 rounded-2xl bg-slate-100 hover:bg-indigo-50 active:bg-indigo-100 font-bold text-xl text-slate-800 transition">0</button>
+        <button onclick="backspacePinInput()" class="py-3.5 rounded-2xl bg-slate-50 hover:bg-slate-200 font-bold text-base text-slate-600 transition">
+          <i class="fa-solid fa-delete-left"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 6. Firebase（クラウド共有）設定モーダル -->
+  <!-- ===================================================================== -->
+  <div id="cloud-modal" class="fixed inset-0 bg-slate-950/65 backdrop-blur-xs z-50 hidden items-center justify-center p-4 font-parent overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl animate-pop my-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-2">
+          <span class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center text-base">
+            <i class="fa-solid fa-cloud"></i>
+          </span>
+          <div>
+            <h3 class="text-base sm:text-lg font-bold text-slate-800">別端末とリアルタイム共有設定</h3>
+            <p class="text-[11px] text-slate-500">Firebase（Firestore）と家族グループIDを設定します</p>
+          </div>
+        </div>
+        <button onclick="closeCloudSettingsModal()" class="w-8 h-8 rounded-full text-slate-400 hover:bg-slate-100 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="space-y-4 mt-4">
+        <!-- 1. 家族グループID（合言葉） -->
+        <div class="bg-amber-50/80 border border-amber-200 rounded-2xl p-3.5">
+          <label class="block text-xs font-bold text-amber-900 mb-1">
+            ① 家族グループID（合言葉・半角英数字推奨）
+          </label>
+          <input id="input-family-id" type="text" placeholder="例: tanaka-family-2026"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 bg-white text-sm font-mono font-bold text-slate-800 focus:outline-none focus:border-indigo-500" />
+          <p class="text-[11px] text-amber-800 mt-1">
+            ※親のスマホと子供のスマホで<strong>同じ合言葉</strong>を入れるとデータが同期します。
+          </p>
+        </div>
+
+        <!-- 2. Firebase設定コード貼り付け -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-xs font-bold text-slate-700">
+              ② Firebase設定（firebaseConfig）を貼り付け
+            </label>
+            <button onclick="openGuideModal()" class="text-[11px] font-bold text-indigo-600 hover:underline">
+              取得方法を見る →
+            </button>
+          </div>
+          <textarea id="input-firebase-config" rows="6"
+            placeholder='Firebaseコンソールからコピーしたコードをそのまま貼り付けできます：
+const firebaseConfig = {
+  apiKey: "AIzaSy...",
+  authDomain: "xxxx.firebaseapp.com",
+  projectId: "xxxx",
+  storageBucket: "xxxx.firebasestorage.app",
+  messagingSenderId: "123456789",
+  appId: "1:123456789:web:abcdef"
+};'
+            class="w-full p-3 rounded-xl border border-slate-300 bg-slate-50 text-xs font-mono text-slate-800 focus:bg-white focus:outline-none focus:border-indigo-500 leading-relaxed"></textarea>
+          <p id="cloud-config-error" class="text-xs text-rose-600 font-bold mt-1 hidden"></p>
+        </div>
+
+        <!-- 接続ステータス表示 -->
+        <div id="cloud-modal-status-box" class="rounded-xl p-3 text-xs bg-slate-100 text-slate-600 flex items-center justify-between">
+          <span>現在の状態：</span>
+          <strong id="cloud-modal-status-text">デモモード（この端末内のみ）</strong>
+        </div>
+
+        <!-- ボタン群 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+          <button onclick="saveAndConnectFirebase()" class="py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition shadow-sm flex items-center justify-center gap-2">
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+            <span>保存してクラウド接続</span>
+          </button>
+          <button onclick="switchToDemoMode()" class="py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-mobile-screen"></i>
+            <span>デモモード（端末内のみ）</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 7. Firebase無料設定手順ガイドモーダル（ステップバイステップ） -->
+  <!-- ===================================================================== -->
+  <div id="guide-modal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-xs z-50 hidden items-center justify-center p-4 font-parent overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-xl w-full p-5 sm:p-6 shadow-2xl animate-pop my-auto max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="w-9 h-9 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center text-lg">
+            <i class="fa-solid fa-book-open"></i>
+          </span>
+          <div>
+            <h3 class="text-base sm:text-lg font-bold text-slate-800">別端末で共有する手順（完全無料）</h3>
+            <p class="text-[11px] text-slate-500">GitHub Pages + Firebase（Firestore）連携ガイド</p>
+          </div>
+        </div>
+        <button onclick="closeGuideModal()" class="w-8 h-8 rounded-full text-slate-400 hover:bg-slate-100 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="overflow-y-auto pr-1 space-y-4 my-4 text-xs sm:text-sm text-slate-700 leading-relaxed">
+        <div class="bg-sky-50 border border-sky-200 rounded-2xl p-3.5 text-sky-900 text-xs">
+          <strong>💡 仕組み：</strong> GitHub PagesにこのHTMLファイルを公開し、Googleの無料データベース「Firebase Firestore」のキーを設定するだけで、親のスマホと子供のスマホがリアルタイムでつながります。
+        </div>
+
+        <div class="space-y-3">
+          <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+            <div class="font-bold text-indigo-700 mb-1">ステップ1：Firebaseプロジェクト作成（無料）</div>
+            <p class="text-xs text-slate-600">
+              1. Googleアカウントで <strong>Firebaseコンソール</strong>（console.firebase.google.com）を開き「プロジェクトを追加」をクリック。<br>
+              2. プロジェクト名（例：<code class="bg-white px-1 rounded border">otetsudai-app</code>）を入力して作成します（GoogleアナリティクスはオフでOK）。
+            </p>
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+            <div class="font-bold text-indigo-700 mb-1">ステップ2：Firestore データベースを有効化</div>
+            <p class="text-xs text-slate-600">
+              1. 左メニュー「構築」→「<strong>Firestore Database</strong>」→「データベースを作成」をクリック。<br>
+              2. 場所は <code class="bg-white px-1 rounded border">asia-northeast1 (Tokyo)</code> を選択。<br>
+              3. セキュリティルールは最初「<strong>テストモードで開始</strong>」を選んで作成します。
+            </p>
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+            <div class="font-bold text-indigo-700 mb-1">ステップ3：ウェブアプリ登録＆設定コピー</div>
+            <p class="text-xs text-slate-600">
+              1. プロジェクト概要の「<strong>&lt;/&gt;（ウェブ）</strong>」アイコンをクリックし、ニックネームを入れて登録。<br>
+              2. 画面に表示される <code class="bg-white px-1 rounded border">const firebaseConfig = { ... };</code> の部分をそのままコピーします。
+            </p>
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+            <div class="font-bold text-indigo-700 mb-1">ステップ4：親と子のスマホで設定を保存</div>
+            <p class="text-xs text-slate-600">
+              1. GitHub Pagesで公開したURLを親のスマホ・子供のスマホでそれぞれ開きます。<br>
+              2. このアプリの「<strong>クラウド設定</strong>」を開き、同じ「家族グループID（合言葉）」とコピーした「firebaseConfig」を貼り付けて保存すれば完了です！
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="pt-3 border-t border-slate-100 flex justify-end gap-2 shrink-0">
+        <button onclick="closeGuideModal(); openCloudSettingsModal();" class="py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold">
+          さっそく設定画面を開く
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 8. 汎用確認モーダル（月末精算・PIN変更・初期化） -->
+  <!-- ===================================================================== -->
+  <div id="action-modal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4 font-parent">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl animate-pop">
+      <div id="action-modal-icon" class="w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center text-2xl mx-auto mb-3">
+        <i class="fa-solid fa-circle-check"></i>
+      </div>
+      <h3 id="action-modal-title" class="text-lg font-bold text-center text-slate-800 mb-2">確認</h3>
+      <div id="action-modal-body" class="text-sm text-slate-600 text-center mb-6 leading-relaxed"></div>
+      <div class="grid grid-cols-2 gap-3">
+        <button onclick="closeActionModal()" class="py-3 px-4 rounded-xl font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">
+          キャンセル
+        </button>
+        <button id="action-modal-confirm" class="py-3 px-4 rounded-xl font-bold text-white bg-indigo-600 hover:bg-indigo-700 transition shadow-sm">
+          実行する
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 9. 子供用「通知送信完了！」オーバーレイ演出 -->
+  <!-- ===================================================================== -->
+  <div id="child-send-overlay" class="fixed inset-0 pointer-events-none z-50 hidden items-center justify-center p-4 font-child">
+    <div class="bg-slate-900/90 text-white px-6 py-5 rounded-3xl shadow-2xl text-center max-w-xs animate-fly-send border-2 border-amber-400">
+      <div class="text-4xl mb-2">📨✨</div>
+      <div class="text-base font-extrabold text-amber-300">おやに通知を送りました！</div>
+      <div id="child-send-detail" class="text-xs font-bold text-slate-200 mt-1">許可されるまで待ってね！</div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- メインスクリプト（Firebase SDK ES Module ＆ アプリロジック） -->
+  <!-- ===================================================================== -->
+  <script type="module">
+    import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 定数・マスターデータ
+    // =========================================================================
+    const LOCAL_DATA_KEY = 'otetsudai_local_demo_v3';
+    const CLOUD_CFG_KEY = 'otetsudai_firebase_cfg_v3';
+    const SESSION_ROLE_KEY = 'otetsudai_session_role_v3';
+
+    const CHORES = [
+      {
+        id: 'toilet',
+        name: 'トイレ掃除',
+        emoji: '🚽',
+        reward: 100,
+        maxPerDay: 2,
+        borderClass: 'border-sky-200',
+        badgeBg: 'bg-sky-100 text-sky-700',
+        btnClass: 'bg-sky-500 hover:bg-sky-600 shadow-sky-200',
+        desc: '便器と床をピカピカに！'
+      },
+      {
+        id: 'floor',
+        name: '床拭き',
+        emoji: '🧹',
+        reward: 100,
+        maxPerDay: 2,
+        borderClass: 'border-amber-200',
+        badgeBg: 'bg-amber-100 text-amber-800',
+        btnClass: 'bg-amber-500 hover:bg-amber-600 shadow-amber-200',
+        desc: 'ワイパーや雑巾でふきふき！'
+      },
+      {
+        id: 'vacuum',
+        name: '掃除機',
+        emoji: '🔌',
+        reward: 100,
+        maxPerDay: 2,
+        borderClass: 'border-emerald-200',
+        badgeBg: 'bg-emerald-100 text-emerald-700',
+        btnClass: 'bg-emerald-500 hover:bg-emerald-600 shadow-emerald-200',
+        desc: 'お部屋のゴミをきれいに吸おう！'
+      }
+    ];
+
+    // アプリ共有状態（デモモード時はlocalStorage、クラウドモード時はFirestoreと同期）
+    let sharedData = {
+      parentPin: '1234',
+      simulatedDate: getTodayString(),
+      records: [],
+      payouts: [],
+      lastEvent: null
+    };
+
+    // クラウド接続管理状態
+    let cloudSettings = {
+      enabled: false,
+      familyId: 'my-family-01',
+      firebaseConfig: null
+    };
+
+    let syncState = {
+      mode: 'demo', // 'demo' | 'connecting' | 'connected' | 'error'
+      errorMessage: ''
+    };
+
+    let firebaseAppInstance = null;
+    let firestoreDb = null;
+    let unsubscribeSnapshot = null;
+    let isFirstSnapshot = true;
+    let lastHandledEventTs = 0;
+
+    let currentScreen = 'gate';
+    let pinBuffer = '';
+
+    // =========================================================================
+    // 日付・ユーティリティ関数
+    // =========================================================================
+    function getTodayString() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatDateJP(dateStr) {
+      if (!dateStr) return '';
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      const days = ['日', '月', '火', '水', '木', '金', '土'];
+      return `${y}年${m}月${d}日(${days[dt.getDay()]})`;
+    }
+
+    function formatShortDate(dateStr) {
+      if (!dateStr) return '';
+      const [, m, d] = dateStr.split('-').map(Number);
+      return `${m}/${d}`;
+    }
+
+    // 通知効果音（Tone.js）＆バイブレーション演出
+    async function playNotificationSound(type = 'notify') {
+      try {
+        if (navigator.vibrate) {
+          navigator.vibrate(type === 'notify' ? [180, 80, 180] : [120]);
+        }
+        if (typeof Tone !== 'undefined') {
+          await Tone.start();
+          const synth = new Tone.Synth({
+            oscillator: { type: 'triangle' },
+            envelope: { attack: 0.02, decay: 0.15, sustain: 0.1, release: 0.4 }
+          }).toDestination();
+
+          const now = Tone.now();
+          if (type === 'notify') {
+            // 親へ通知到着（ピンポーン♪）
+            synth.triggerAttackRelease('E5', '8n', now);
+            synth.triggerAttackRelease('C5', '4n', now + 0.18);
+          } else if (type === 'success') {
+            // 許可された！（チャリーン♪）
+            synth.triggerAttackRelease('C5', '16n', now);
+            synth.triggerAttackRelease('E5', '16n', now + 0.1);
+            synth.triggerAttackRelease('G5', '8n', now + 0.2);
+          } else {
+            // やり直し
+            synth.triggerAttackRelease('A4', '8n', now);
+            synth.triggerAttackRelease('F4', '8n', now + 0.16);
+          }
+        }
+      } catch (e) {
+        // ユーザー操作前の自動再生ブロック時は無視
+      }
+    }
+
+    // OS・ブラウザ通知（許可されている場合）
+    function sendBrowserNotification(title, body) {
+      try {
+        if ('Notification' in window && Notification.permission === 'granted') {
+          new Notification(title, { body });
+        }
+      } catch (e) {}
+    }
+
+    window.requestBrowserNotificationPermission = async function() {
+      if (!('Notification' in window)) {
+        showToast('非対応のブラウザ', 'このブラウザはプッシュ通知に対応していません。画面内通知をご利用ください。', 'warning');
+        return;
+      }
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm === 'granted') {
+          showToast('通知を許可しました', 'お子さまから申請が来ると通知でお知らせします！', 'success');
+          playNotificationSound('success');
+        } else {
+          showToast('通知がブロックされています', 'ブラウザの設定から通知を許可すると受け取れます。', 'warning');
+        }
+        renderAll();
+      } catch (e) {
+        console.error(e);
+      }
+    };
+
+    // =========================================================================
+    // ストレージ＆Firebase（Firestore）リアルタイム同期エンジン
+    // =========================================================================
+    function loadSettingsFromStorage() {
+      try {
+        const rawCfg = localStorage.getItem(CLOUD_CFG_KEY);
+        if (rawCfg) {
+          cloudSettings = { ...cloudSettings, ...JSON.parse(rawCfg) };
+        }
+      } catch (e) {}
+
+      try {
+        const rawLocal = localStorage.getItem(LOCAL_DATA_KEY);
+        if (rawLocal) {
+          sharedData = { ...sharedData, ...JSON.parse(rawLocal) };
+        }
+      } catch (e) {}
+    }
+
+    function saveCloudSettingsToStorage() {
+      try {
+        localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cloudSettings));
+      } catch (e) {}
+    }
+
+    // データの保存（デモモード時はlocalStorage、クラウドモード時はFirestoreへ書き込み）
+    async function persistSharedData(eventInfo = null) {
+      if (eventInfo) {
+        sharedData.lastEvent = {
+          ...eventInfo,
+          timestamp: Date.now()
+        };
+        lastHandledEventTs = sharedData.lastEvent.timestamp;
+      }
+
+      if (cloudSettings.enabled && firestoreDb && syncState.mode === 'connected') {
+        try {
+          const safeFamilyId = sanitizeFamilyId(cloudSettings.familyId);
+          const docRef = doc(firestoreDb, 'otetsudai_families', safeFamilyId);
+          await setDoc(docRef, {
+            parentPin: sharedData.parentPin || '1234',
+            simulatedDate: sharedData.simulatedDate || getTodayString(),
+            records: sharedData.records || [],
+            payouts: sharedData.payouts || [],
+            lastEvent: sharedData.lastEvent || null,
+            updatedAt: Date.now()
+          }, { merge: true });
+        } catch (err) {
+          console.error('Firestore書き込みエラー:', err);
+          showToast('クラウド保存エラー', '通信状況やFirestoreのルール設定を確認してください。', 'warning');
+        }
+      } else {
+        // デモモード（ローカル保存）
+        try {
+          localStorage.setItem(LOCAL_DATA_KEY, JSON.stringify(sharedData));
+        } catch (e) {}
+      }
+    }
+
+    function sanitizeFamilyId(id) {
+      const trimmed = (id || 'default-family').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+      return trimmed || 'default-family';
+    }
+
+    // Firebase接続＆リアルタイム購読（onSnapshot）開始
+    async function connectToFirebase() {
+      if (!cloudSettings.enabled || !cloudSettings.firebaseConfig) {
+        disconnectFirebase();
+        syncState = { mode: 'demo', errorMessage: '' };
+        renderAll();
+        return;
+      }
+
+      syncState = { mode: 'connecting', errorMessage: '' };
+      isFirstSnapshot = true;
+      renderAll();
+
+      try {
+        if (unsubscribeSnapshot) {
+          unsubscribeSnapshot();
+          unsubscribeSnapshot = null;
+        }
+        if (firebaseAppInstance) {
+          try { await deleteApp(firebaseAppInstance); } catch (e) {}
+          firebaseAppInstance = null;
+        }
+
+        const appName = 'otetsudai-cloud-' + Date.now();
+        firebaseAppInstance = initializeApp(cloudSettings.firebaseConfig, appName);
+        firestoreDb = getFirestore(firebaseAppInstance);
+
+        // 匿名認証が有効なプロジェクトなら自動サインイン（無効な場合でもFirestoreテストモードならそのまま続行）
+        try {
+          const auth = getAuth(firebaseAppInstance);
+          await signInAnonymously(auth);
+        } catch (authErr) {
+          // 匿名認証未設定のプロジェクトでもFirestoreルールが開放されていれば動作可能
+        }
+
+        const safeFamilyId = sanitizeFamilyId(cloudSettings.familyId);
+        const familyDocRef = doc(firestoreDb, 'otetsudai_families', safeFamilyId);
+
+        unsubscribeSnapshot = onSnapshot(
+          familyDocRef,
+          async (snapshot) => {
+            syncState = { mode: 'connected', errorMessage: '' };
+
+            if (!snapshot.exists()) {
+              // まだドキュメントがない場合は現在の初期データを作成
+              await setDoc(familyDocRef, {
+                parentPin: sharedData.parentPin || '1234',
+                simulatedDate: sharedData.simulatedDate || getTodayString(),
+                records: sharedData.records || [],
+                payouts: sharedData.payouts || [],
+                lastEvent: null,
+                updatedAt: Date.now()
+              });
+              isFirstSnapshot = false;
+              renderAll();
+              return;
+            }
+
+            const remote = snapshot.data();
+            sharedData = {
+              parentPin: remote.parentPin || '1234',
+              simulatedDate: remote.simulatedDate || getTodayString(),
+              records: Array.isArray(remote.records) ? remote.records : [],
+              payouts: Array.isArray(remote.payouts) ? remote.payouts : [],
+              lastEvent: remote.lastEvent || null
+            };
+
+            // 他端末からの新規イベント通知処理（初回ロード時は鳴らさない）
+            if (!isFirstSnapshot && sharedData.lastEvent && sharedData.lastEvent.timestamp > lastHandledEventTs) {
+              lastHandledEventTs = sharedData.lastEvent.timestamp;
+              handleRemoteEventNotification(sharedData.lastEvent);
+            } else if (isFirstSnapshot && sharedData.lastEvent) {
+              lastHandledEventTs = sharedData.lastEvent.timestamp;
+            }
+
+            isFirstSnapshot = false;
+            renderAll();
+          },
+          (error) => {
+            console.error('Firestore監視エラー:', error);
+            syncState = {
+              mode: 'error',
+              errorMessage: error.message || '接続エラー（Firebase設定またはFirestoreルールを確認してください）'
+            };
+            renderAll();
+          }
+        );
+      } catch (err) {
+        console.error('Firebase初期化エラー:', err);
+        syncState = {
+          mode: 'error',
+          errorMessage: err.message || 'Firebase設定の形式が正しくありません'
+        };
+        renderAll();
+      }
+    }
+
+    function disconnectFirebase() {
+      if (unsubscribeSnapshot) {
+        unsubscribeSnapshot();
+        unsubscribeSnapshot = null;
+      }
+      firestoreDb = null;
+    }
+
+    // 別端末からのイベント到着時の通知演出
+    function handleRemoteEventNotification(ev) {
+      if (!ev) return;
+      if ((currentScreen === 'parent' || currentScreen === 'gate' || currentScreen === 'split') && ev.type === 'applied') {
+        showToast('👧 こどもから申請が届きました！', ev.message, 'notifyParent');
+        playNotificationSound('notify');
+        sendBrowserNotification('👧 おてつだい申請が届きました！', ev.message);
+      }
+      if ((currentScreen === 'child' || currentScreen === 'split') && (ev.type === 'approved' || ev.type === 'rejected')) {
+        const isOk = ev.type === 'approved';
+        showToast(
+          isOk ? '👩 おやが許可してくれたよ！' : '👩 やり直しのお知らせ',
+          ev.message,
+          isOk ? 'success' : 'warning'
+        );
+        playNotificationSound(isOk ? 'success' : 'warning');
+      }
+    }
+
+    // デモモード時の別タブ同期（storageイベント）
+    window.addEventListener('storage', (e) => {
+      if (e.key === LOCAL_DATA_KEY && !cloudSettings.enabled && e.newValue) {
+        try {
+          sharedData = { ...sharedData, ...JSON.parse(e.newValue) };
+          renderAll();
+          if (sharedData.lastEvent && sharedData.lastEvent.timestamp > lastHandledEventTs) {
+            lastHandledEventTs = sharedData.lastEvent.timestamp;
+            handleRemoteEventNotification(sharedData.lastEvent);
+          }
+        } catch (err) {}
+      }
+    });
+
+    // =========================================================================
+    // Firebase設定コードの柔軟パーサー（JSオブジェクト形式でもJSON形式でもOK）
+    // =========================================================================
+    function parseFirebaseConfigInput(rawText) {
+      const text = rawText.trim();
+      if (!text) throw new Error('設定コードが空です');
+
+      // まず純粋なJSONとしてパースを試みる
+      try {
+        const parsed = JSON.parse(text);
+        if (parsed && parsed.apiKey && parsed.projectId) return parsed;
+      } catch (e) {}
+
+      // FirebaseコンソールからコピーしたJSコード（const firebaseConfig = { apiKey: "...", ... };）からキーを抽出
+      const keys = ['apiKey', 'authDomain', 'databaseURL', 'projectId', 'storageBucket', 'messagingSenderId', 'appId', 'measurementId'];
+      const extracted = {};
+      for (const k of keys) {
+        const regex = new RegExp(`["']?${k}["']?\\s*:\\s*["']([^"']+)["']`);
+        const match = text.match(regex);
+        if (match && match[1]) {
+          extracted[k] = match[1].trim();
+        }
+      }
+
+      if (!extracted.apiKey || !extracted.projectId) {
+        throw new Error('apiKey と projectId が見つかりません。Firebaseコンソールの firebaseConfig 全体をコピーして貼り付けてください。');
+      }
+      return extracted;
+    }
+
+    // =========================================================================
+    // モーダル操作（クラウド設定・ガイド・PIN認証・確認モーダル）
+    // =========================================================================
+    window.openCloudSettingsModal = function() {
+      document.getElementById('input-family-id').value = cloudSettings.familyId || 'my-family-01';
+      document.getElementById('input-firebase-config').value = cloudSettings.firebaseConfig
+        ? JSON.stringify(cloudSettings.firebaseConfig, null, 2)
+        : '';
+      const errEl = document.getElementById('cloud-config-error');
+      errEl.classList.add('hidden');
+      errEl.textContent = '';
+
+      updateCloudModalStatusText();
+      const modal = document.getElementById('cloud-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    window.closeCloudSettingsModal = function() {
+      const modal = document.getElementById('cloud-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    function updateCloudModalStatusText() {
+      const statusTextEl = document.getElementById('cloud-modal-status-text');
+      if (syncState.mode === 'connected') {
+        statusTextEl.textContent = `クラウド同期中（家族ID: ${sanitizeFamilyId(cloudSettings.familyId)}）`;
+        statusTextEl.className = 'text-emerald-600 font-bold';
+      } else if (syncState.mode === 'connecting') {
+        statusTextEl.textContent = '接続中...';
+        statusTextEl.className = 'text-amber-600 font-bold';
+      } else if (syncState.mode === 'error') {
+        statusTextEl.textContent = `接続エラー: ${syncState.errorMessage}`;
+        statusTextEl.className = 'text-rose-600 font-bold';
+      } else {
+        statusTextEl.textContent = 'デモモード（この端末内のみ）';
+        statusTextEl.className = 'text-slate-600 font-bold';
+      }
+    }
+
+    window.saveAndConnectFirebase = async function() {
+      const familyInput = document.getElementById('input-family-id').value.trim();
+      const configText = document.getElementById('input-firebase-config').value;
+      const errEl = document.getElementById('cloud-config-error');
+
+      if (!familyInput) {
+        errEl.textContent = '家族グループID（合言葉）を入力してください。';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      try {
+        const parsedConfig = parseFirebaseConfigInput(configText);
+        errEl.classList.add('hidden');
+
+        cloudSettings = {
+          enabled: true,
+          familyId: sanitizeFamilyId(familyInput),
+          firebaseConfig: parsedConfig
+        };
+        saveCloudSettingsToStorage();
+        closeCloudSettingsModal();
+        showToast('クラウド接続を開始します', `家族ID「${cloudSettings.familyId}」で同期中...`, 'indigo');
+        await connectToFirebase();
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove('hidden');
+      }
+    };
+
+    window.switchToDemoMode = function() {
+      cloudSettings.enabled = false;
+      saveCloudSettingsToStorage();
+      disconnectFirebase();
+      syncState = { mode: 'demo', errorMessage: '' };
+      loadSettingsFromStorage();
+      closeCloudSettingsModal();
+      renderAll();
+      showToast('デモモードに切り替えました', 'この端末内のみで動作します。', 'indigo');
+    };
+
+    window.openGuideModal = function() {
+      const modal = document.getElementById('guide-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    window.closeGuideModal = function() {
+      const modal = document.getElementById('guide-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    // =========================================================================
+    // 画面遷移・PIN認証コントロール
+    // =========================================================================
+    function setScreen(screenName) {
+      currentScreen = screenName;
+      try { sessionStorage.setItem(SESSION_ROLE_KEY, screenName); } catch (e) {}
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    window.enterChildMode = function() { setScreen('child'); };
+    window.enterSplitTestMode = function() { setScreen('split'); };
+    window.logoutToGate = function() { setScreen('gate'); };
+
+    window.openPinModal = function() {
+      pinBuffer = '';
+      updatePinDots();
+      const err = document.getElementById('pin-error-msg');
+      err.textContent = '現在の暗証番号（4桁）を入力してください';
+      err.className = 'text-xs text-center text-slate-500 mt-1 h-4';
+      const modal = document.getElementById('pin-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    window.closePinModal = function() {
+      const modal = document.getElementById('pin-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      pinBuffer = '';
+    };
+
+    window.pressPinKey = function(digit) {
+      if (pinBuffer.length >= 4) return;
+      pinBuffer += digit;
+      updatePinDots();
+
+      if (pinBuffer.length === 4) {
+        setTimeout(() => {
+          if (pinBuffer === (sharedData.parentPin || '1234')) {
+            closePinModal();
+            setScreen('parent');
+            showToast('保護者認証完了', '親専用画面にログインしました。', 'indigo');
+          } else {
+            const box = document.getElementById('pin-modal-box');
+            box.classList.remove('animate-shake');
+            void box.offsetWidth;
+            box.classList.add('animate-shake');
+
+            const err = document.getElementById('pin-error-msg');
+            err.textContent = '暗証番号が違います！もう一度入力してください';
+            err.className = 'text-xs text-center text-rose-600 font-bold mt-1 h-4';
+            pinBuffer = '';
+            updatePinDots();
+          }
+        }, 120);
+      }
+    };
+
+    window.clearPinInput = function() { pinBuffer = ''; updatePinDots(); };
+    window.backspacePinInput = function() { pinBuffer = pinBuffer.slice(0, -1); updatePinDots(); };
+
+    function updatePinDots() {
+      const dots = document.getElementById('pin-dots').children;
+      for (let i = 0; i < 4; i++) {
+        dots[i].className = i < pinBuffer.length
+          ? 'w-4 h-4 rounded-full border-2 border-indigo-600 bg-indigo-600 scale-110 transition'
+          : 'w-4 h-4 rounded-full border-2 border-indigo-300 bg-transparent transition';
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      const modal = document.getElementById('pin-modal');
+      if (modal.classList.contains('hidden')) return;
+      if (e.key >= '0' && e.key <= '9') window.pressPinKey(e.key);
+      else if (e.key === 'Backspace') window.backspacePinInput();
+      else if (e.key === 'Escape') window.closePinModal();
+    });
+
+    // =========================================================================
+    // 通知バナー表示
+    // =========================================================================
+    function showToast(title, message, theme = 'indigo') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+
+      const themeStyles = {
+        notifyParent: 'bg-slate-900 text-white border-amber-400',
+        success: 'bg-emerald-600 text-white border-emerald-200',
+        warning: 'bg-amber-500 text-white border-amber-200',
+        indigo: 'bg-indigo-600 text-white border-indigo-300'
+      };
+
+      const themeIcons = {
+        notifyParent: '<i class="fa-solid fa-bell text-amber-400 animate-bounce text-lg"></i>',
+        success: '<i class="fa-solid fa-circle-check text-white text-lg"></i>',
+        warning: '<i class="fa-solid fa-rotate-left text-white text-lg"></i>',
+        indigo: '<i class="fa-solid fa-cloud text-white text-lg"></i>'
+      };
+
+      toast.className = `toast-enter pointer-events-auto flex items-center gap-3 px-4 py-3.5 rounded-2xl shadow-xl border-l-4 ${themeStyles[theme] || themeStyles.indigo}`;
+      toast.innerHTML = `
+        <div class="shrink-0">${themeIcons[theme] || themeIcons.indigo}</div>
+        <div class="flex-1 min-w-0">
+          <div class="text-xs font-bold opacity-90">${title}</div>
+          <div class="text-sm font-bold truncate">${message}</div>
+        </div>
+      `;
+
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translate(-50%, -16px)';
+        toast.style.transition = 'all 0.3s ease';
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    // =========================================================================
+    // お手伝い業務ロジック（申請・承認・やり直し・精算・設定）
+    // =========================================================================
+    function getTodayUsedCount(choreId) {
+      return sharedData.records.filter(r =>
+        r.date === sharedData.simulatedDate &&
+        r.choreId === choreId &&
+        (r.status === 'pending' || r.status === 'approved')
+      ).length;
+    }
+
+    // 子供：「やった！（親に申請する）」
+    window.applyChore = async function(choreId) {
+      const chore = CHORES.find(c => c.id === choreId);
+      if (!chore) return;
+
+      if (getTodayUsedCount(choreId) >= chore.maxPerDay) {
+        showToast('きょうはおしまい', `${chore.name}は1日2回までだよ！`, 'warning');
+        return;
+      }
+
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+      sharedData.records.unshift({
+        id: 'rec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        choreId: chore.id,
+        choreName: chore.name,
+        reward: chore.reward,
+        date: sharedData.simulatedDate,
+        time: timeStr,
+        status: 'pending'
+      });
+
+      const msg = `「${chore.name}（${chore.reward}円）」の申請`;
+      renderAll();
+      await persistSharedData({ type: 'applied', message: msg });
+
+      // 子供向け送信アニメーション表示
+      const overlay = document.getElementById('child-send-overlay');
+      document.getElementById('child-send-detail').textContent = `「${chore.name}」の許可を待ってね！`;
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
+      setTimeout(() => {
+        overlay.classList.add('hidden');
+        overlay.classList.remove('flex');
+      }, 2100);
+
+      if (currentScreen === 'split') {
+        showToast('👧 親画面へ通知が届きました！', `${msg}が承認待ちに入りました`, 'notifyParent');
+        playNotificationSound('notify');
+      }
+    };
+
+    // 親：「許可する（OK）」
+    window.approveRecord = async function(recordId) {
+      const rec = sharedData.records.find(r => r.id === recordId);
+      if (!rec) return;
+
+      rec.status = 'approved';
+      const msg = `「${rec.choreName}（+${rec.reward}円）」がOKになりました！`;
+      renderAll();
+      await persistSharedData({ type: 'approved', message: msg });
+      showToast('承認しました', msg, 'success');
+    };
+
+    // 親：「やり直し（差し戻し）」
+    window.rejectRecord = async function(recordId) {
+      const rec = sharedData.records.find(r => r.id === recordId);
+      if (!rec) return;
+
+      rec.status = 'rejected';
+      const msg = `「${rec.choreName}」はやり直しになりました（回数＋1回復）`;
+      renderAll();
+      await persistSharedData({ type: 'rejected', message: msg });
+      showToast('やり直しにしました', msg, 'warning');
+    };
+
+    // 親設定：日付を1日進める
+    window.advanceDay = async function() {
+      const [y, m, d] = sharedData.simulatedDate.split('-').map(Number);
+      const nextDate = new Date(y, m - 1, d + 1);
+      const ny = nextDate.getFullYear();
+      const nm = String(nextDate.getMonth() + 1).padStart(2, '0');
+      const nd = String(nextDate.getDate()).padStart(2, '0');
+      sharedData.simulatedDate = `${ny}-${nm}-${nd}`;
+      renderAll();
+      await persistSharedData({ type: 'dateChanged', message: formatDateJP(sharedData.simulatedDate) });
+      showToast('日付を1日進めました', `${formatDateJP(sharedData.simulatedDate)} になりました（1日2回制限がリセット）`, 'indigo');
+    };
+
+    // 親：月末精算確認モーダル
+    window.openSettleModal = function() {
+      const approved = sharedData.records.filter(r => r.status === 'approved');
+      const total = approved.reduce((sum, r) => sum + r.reward, 0);
+      if (total <= 0) return;
+
+      openActionModal({
+        iconHtml: '<i class="fa-solid fa-hand-holding-dollar"></i>',
+        iconClass: 'w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-2xl mx-auto mb-3',
+        title: '月末のお小遣い精算',
+        bodyHtml: `今月の確定お小遣い <strong class="text-emerald-600 text-lg">${total.toLocaleString()}円</strong>（${approved.length}回分）をお子さまに支払い、今月分のカウントをリセットしますか？`,
+        confirmText: '支払い完了・リセット',
+        confirmClass: 'py-3 px-4 rounded-xl font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition shadow-sm',
+        onConfirm: async () => {
+          sharedData.payouts.unshift({
+            id: 'pay_' + Date.now(),
+            date: sharedData.simulatedDate,
+            amount: total,
+            itemCount: approved.length
+          });
+          sharedData.records = sharedData.records.filter(r => r.status === 'pending');
+          renderAll();
+          await persistSharedData({ type: 'settled', message: `${total.toLocaleString()}円の精算完了` });
+          showToast('月末精算が完了しました', `${total.toLocaleString()}円を支払い履歴に記録しリセットしました。`, 'success');
+        }
+      });
+    };
+
+    // 親：PIN変更モーダル
+    window.openChangePinModal = function() {
+      openActionModal({
+        iconHtml: '<i class="fa-solid fa-key"></i>',
+        iconClass: 'w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center text-2xl mx-auto mb-3',
+        title: '親画面の暗証番号（PIN）変更',
+        bodyHtml: `
+          <p class="text-xs text-slate-500 mb-3">新しい4桁の数字を入力してください（現在: <strong class="font-mono">${sharedData.parentPin}</strong>）</p>
+          <input id="new-pin-input" type="tel" maxlength="4" pattern="[0-9]*" placeholder="例: 5678"
+            class="w-40 mx-auto block text-center font-mono text-2xl tracking-[0.4em] py-2.5 px-3 rounded-xl border-2 border-indigo-200 focus:border-indigo-500 focus:outline-none text-slate-800" />
+          <p id="new-pin-err" class="text-xs text-rose-500 font-bold mt-2 h-4"></p>
+        `,
+        confirmText: '変更する',
+        confirmClass: 'py-3 px-4 rounded-xl font-bold text-white bg-indigo-600 hover:bg-indigo-700 transition shadow-sm',
+        autoClose: false,
+        onConfirm: async () => {
+          const val = document.getElementById('new-pin-input').value.trim();
+          if (!/^\d{4}$/.test(val)) {
+            document.getElementById('new-pin-err').textContent = '4桁の半角数字で入力してください';
+            return;
+          }
+          sharedData.parentPin = val;
+          closeActionModal();
+          renderAll();
+          await persistSharedData();
+          showToast('暗証番号を変更しました', `新しいPINは「${val}」です。`, 'indigo');
+        }
+      });
+    };
+
+    // 親：全データ初期化モーダル
+    window.openResetDataModal = function() {
+      openActionModal({
+        iconHtml: '<i class="fa-solid fa-trash-can"></i>',
+        iconClass: 'w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center text-2xl mx-auto mb-3',
+        title: 'データの初期化',
+        bodyHtml: '申請履歴や支払い記録をすべて消去して初期状態に戻しますか？（PINは1234に戻ります）',
+        confirmText: '初期化する',
+        confirmClass: 'py-3 px-4 rounded-xl font-bold text-white bg-rose-600 hover:bg-rose-700 transition shadow-sm',
+        onConfirm: async () => {
+          sharedData = {
+            parentPin: '1234',
+            simulatedDate: getTodayString(),
+            records: [],
+            payouts: [],
+            lastEvent: null
+          };
+          renderAll();
+          await persistSharedData();
+          showToast('初期化完了', 'すべてのデータをリセットしました。', 'indigo');
+        }
+      });
+    };
+
+    function openActionModal({ iconHtml, iconClass, title, bodyHtml, confirmText, confirmClass, onConfirm, autoClose = true }) {
+      const iconEl = document.getElementById('action-modal-icon');
+      iconEl.className = iconClass;
+      iconEl.innerHTML = iconHtml;
+      document.getElementById('action-modal-title').textContent = title;
+      document.getElementById('action-modal-body').innerHTML = bodyHtml;
+
+      const btn = document.getElementById('action-modal-confirm');
+      btn.textContent = confirmText;
+      btn.className = confirmClass;
+      btn.onclick = () => {
+        onConfirm();
+        if (autoClose) closeActionModal();
+      };
+
+      const modal = document.getElementById('action-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    window.closeActionModal = function() {
+      const modal = document.getElementById('action-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    // =========================================================================
+    // UIテンプレート生成（子供画面HTML / 親画面HTML）
+    // =========================================================================
+    function buildChildViewHTML() {
+      const approved = sharedData.records.filter(r => r.status === 'approved');
+      const pending = sharedData.records.filter(r => r.status === 'pending');
+      const confirmedTotal = approved.reduce((sum, r) => sum + r.reward, 0);
+      const pendingTotal = pending.reduce((sum, r) => sum + r.reward, 0);
+
+      const choreCardsHtml = CHORES.map(chore => {
+        const used = getTodayUsedCount(chore.id);
+        const remaining = Math.max(0, chore.maxPerDay - used);
+        const isDone = remaining === 0;
+
+        let dots = '';
+        for (let i = 0; i < chore.maxPerDay; i++) {
+          dots += i < remaining
+            ? '<span class="w-3 h-3 rounded-full bg-amber-400 inline-block shadow-2xs"></span>'
+            : '<span class="w-3 h-3 rounded-full bg-slate-200 inline-block"></span>';
+        }
+
+        return `
+          <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border-2 ${isDone ? 'border-slate-100 opacity-85' : chore.borderClass} flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-2.5">
+                <span class="text-3xl sm:text-4xl">${chore.emoji}</span>
+                <span class="${chore.badgeBg} font-extrabold text-sm px-3 py-1 rounded-full">
+                  ${chore.reward}円
+                </span>
+              </div>
+              <h3 class="text-lg font-extrabold text-slate-800">${chore.name}</h3>
+              <p class="text-xs text-slate-500 mt-0.5 mb-3">${chore.desc}</p>
+            </div>
+
+            <div class="pt-2.5 border-t border-slate-100">
+              <div class="flex items-center justify-between text-xs font-extrabold mb-2.5">
+                <span class="text-slate-500">きょうの残り</span>
+                <div class="flex items-center gap-1.5">
+                  <div class="flex gap-1">${dots}</div>
+                  <span class="${isDone ? 'text-slate-400' : 'text-sky-700'}">
+                    ${isDone ? '本日終了' : `あと${remaining}回`}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                onclick="applyChore('${chore.id}')"
+                ${isDone ? 'disabled' : ''}
+                class="w-full py-3.5 px-3 rounded-2xl font-extrabold text-sm transition flex items-center justify-center gap-1.5 ${
+                  isDone
+                    ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                    : `${chore.btnClass} text-white shadow-md active:scale-95`
+                }"
+              >
+                ${
+                  isDone
+                    ? '<i class="fa-solid fa-circle-check"></i><span>きょうはおしまい！</span>'
+                    : '<i class="fa-solid fa-paper-plane"></i><span>やった！（親に申請する）</span>'
+                }
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const historyHtml = sharedData.records.length === 0
+        ? `<div class="text-center py-6 text-slate-400 text-sm font-bold">まだおてつだいのきろくはないよ！</div>`
+        : sharedData.records.map(rec => {
+            const chore = CHORES.find(c => c.id === rec.choreId) || CHORES[0];
+            let badge = '';
+            if (rec.status === 'pending') {
+              badge = `<span class="bg-amber-100 text-amber-700 text-xs font-extrabold px-2.5 py-1 rounded-full">⏳ 確認中</span>`;
+            } else if (rec.status === 'approved') {
+              badge = `<span class="bg-emerald-100 text-emerald-700 text-xs font-extrabold px-2.5 py-1 rounded-full">⭕ 承認済み</span>`;
+            } else {
+              badge = `<span class="bg-rose-100 text-rose-600 text-xs font-extrabold px-2.5 py-1 rounded-full">🔄 やり直し</span>`;
+            }
+
+            return `
+              <div class="flex items-center justify-between py-2.5 px-3 rounded-2xl bg-sky-50/60 border border-sky-100">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="text-2xl shrink-0">${chore.emoji}</span>
+                  <div class="min-w-0">
+                    <div class="font-extrabold text-slate-800 text-sm truncate">${rec.choreName}</div>
+                    <div class="text-[11px] font-bold text-slate-400">${formatShortDate(rec.date)} ${rec.time}</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="font-extrabold text-sm ${rec.status === 'rejected' ? 'line-through text-slate-400' : 'text-slate-700'}">
+                    ${rec.reward}円
+                  </span>
+                  ${badge}
+                </div>
+              </div>
+            `;
+          }).join('');
+
+      return `
+        <!-- こどもお小遣い貯金箱カード -->
+        <section class="bg-gradient-to-br from-sky-400 via-sky-500 to-blue-600 rounded-3xl p-5 text-white shadow-lg shadow-sky-200 relative overflow-hidden">
+          <div class="absolute -right-4 -bottom-4 text-white/15 text-7xl pointer-events-none">🐷</div>
+          <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <span class="inline-block bg-white/25 text-xs font-extrabold px-3 py-1 rounded-full mb-1.5">
+                ✨ 今月の確定おこづかい
+              </span>
+              <div class="flex items-baseline gap-1">
+                <span class="text-4xl sm:text-5xl font-extrabold tracking-tight">${confirmedTotal.toLocaleString()}</span>
+                <span class="text-lg font-extrabold">円</span>
+              </div>
+              <p class="text-[11px] text-sky-100 font-bold mt-1">月末にお母さん・お父さんからもらえるよ！</p>
+            </div>
+
+            <div class="bg-white/20 backdrop-blur-xs rounded-2xl p-3 border border-white/25 sm:min-w-[155px]">
+              <div class="text-xs font-extrabold text-amber-200">おやの確認待ち</div>
+              <div class="text-xl font-extrabold text-white mt-0.5">
+                +${pendingTotal.toLocaleString()}<span class="text-xs ml-0.5">円分</span>
+              </div>
+              <div class="text-[11px] text-sky-100 font-bold">${pending.length}件 申請中</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- お手伝いメニュー -->
+        <section>
+          <div class="flex items-center justify-between mb-3 px-1">
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-800 flex items-center gap-2">
+              <span class="w-2.5 h-6 bg-amber-400 rounded-full inline-block"></span>
+              きょうのおてつだい（各100円）
+            </h2>
+            <span class="text-xs font-extrabold text-sky-700 bg-white px-2.5 py-1 rounded-full border border-sky-200">
+              1日2回まで
+            </span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            ${choreCardsHtml}
+          </div>
+        </section>
+
+        <!-- 申請履歴 -->
+        <section class="bg-white rounded-3xl p-5 shadow-sm border-2 border-sky-100">
+          <h2 class="text-base font-extrabold text-slate-800 mb-3 flex items-center gap-2">
+            <span>📋</span>
+            <span>おてつだいのきろく</span>
+          </h2>
+          <div class="space-y-2.5">
+            ${historyHtml}
+          </div>
+        </section>
+      `;
+    }
+
+    function buildParentViewHTML() {
+      const approved = sharedData.records.filter(r => r.status === 'approved');
+      const pending = sharedData.records.filter(r => r.status === 'pending');
+      const confirmedTotal = approved.reduce((sum, r) => sum + r.reward, 0);
+      const pendingTotal = pending.reduce((sum, r) => sum + r.reward, 0);
+
+      const notifGranted = ('Notification' in window) && Notification.permission === 'granted';
+
+      const pendingListHtml = pending.length === 0
+        ? `
+          <div class="text-center py-7 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+            <p class="text-sm font-bold text-slate-500">現在、承認待ちの申請はありません</p>
+            <p class="text-xs text-slate-400 mt-1">お子さまが「やった！」を押すとリアルタイムで届きます</p>
+          </div>
+        `
+        : pending.map(rec => {
+            const chore = CHORES.find(c => c.id === rec.choreId) || CHORES[0];
+            return `
+              <div class="bg-amber-50/80 rounded-2xl p-4 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <span class="text-3xl shrink-0">${chore.emoji}</span>
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="font-bold text-slate-800 text-base">${rec.choreName}</span>
+                      <span class="bg-white text-amber-800 border border-amber-300 text-xs font-bold px-2.5 py-0.5 rounded-full">
+                        +${rec.reward}円
+                      </span>
+                    </div>
+                    <div class="text-xs text-slate-500 mt-0.5">
+                      ${formatShortDate(rec.date)} ${rec.time} に子供から申請
+                    </div>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 sm:flex gap-2 shrink-0">
+                  <button onclick="rejectRecord('${rec.id}')" class="py-2.5 px-3.5 rounded-xl font-bold text-xs sm:text-sm text-slate-600 bg-white hover:bg-rose-50 hover:text-rose-600 border border-slate-200 transition active:scale-95">
+                    やり直し
+                  </button>
+                  <button onclick="approveRecord('${rec.id}')" class="py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm text-white bg-emerald-600 hover:bg-emerald-700 shadow-xs transition active:scale-95">
+                    許可する (OK)
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+      const historyListHtml = sharedData.records.length === 0
+        ? `<div class="text-center py-5 text-slate-400 text-xs">今月の履歴はまだありません</div>`
+        : sharedData.records.map(rec => {
+            const chore = CHORES.find(c => c.id === rec.choreId) || CHORES[0];
+            let statusBadge = '';
+            if (rec.status === 'pending') {
+              statusBadge = `<span class="bg-amber-100 text-amber-800 text-xs font-bold px-2.5 py-0.5 rounded-full">承認待ち</span>`;
+            } else if (rec.status === 'approved') {
+              statusBadge = `<span class="bg-emerald-100 text-emerald-800 text-xs font-bold px-2.5 py-0.5 rounded-full">承認済</span>`;
+            } else {
+              statusBadge = `<span class="bg-rose-100 text-rose-700 text-xs font-bold px-2.5 py-0.5 rounded-full">やり直し</span>`;
+            }
+            return `
+              <div class="flex items-center justify-between py-2.5 px-3 rounded-xl bg-slate-50 border border-slate-100">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="text-xl shrink-0">${chore.emoji}</span>
+                  <div class="min-w-0">
+                    <div class="font-bold text-slate-800 text-sm truncate">${rec.choreName}</div>
+                    <div class="text-[11px] text-slate-400">${formatShortDate(rec.date)} ${rec.time}</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2.5 shrink-0">
+                  <span class="font-bold text-sm ${rec.status === 'rejected' ? 'line-through text-slate-400' : 'text-slate-700'}">
+                    ${rec.reward}円
+                  </span>
+                  ${statusBadge}
+                </div>
+              </div>
+            `;
+          }).join('');
+
+      const payoutListHtml = sharedData.payouts.length === 0
+        ? `<div class="text-center py-4 text-slate-400 text-xs">過去の精算記録はありません</div>`
+        : sharedData.payouts.map(pay => `
+            <div class="flex items-center justify-between py-2.5 px-3.5 rounded-xl bg-emerald-50/70 border border-emerald-100">
+              <div>
+                <div class="text-xs font-bold text-slate-700">${formatDateJP(pay.date)} 精算</div>
+                <div class="text-[11px] text-slate-500">承認済みお手伝い ${pay.itemCount}回分</div>
+              </div>
+              <div class="font-bold text-emerald-700 text-base">
+                ${pay.amount.toLocaleString()}円 <span class="text-xs">支払済</span>
+              </div>
+            </div>
+          `).join('');
+
+      return `
+        <!-- クラウド同期＆通知バナー -->
+        <section class="bg-white rounded-2xl p-3.5 shadow-2xs border border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 text-xs">
+            ${
+              syncState.mode === 'connected'
+                ? `<span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                   <span class="font-bold text-emerald-700">クラウド同期中（家族ID: <code class="font-mono">${sanitizeFamilyId(cloudSettings.familyId)}</code>）</span>`
+                : `<span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                   <span class="font-bold text-slate-600">デモモード（この端末内のみ）</span>`
+            }
+          </div>
+          <div class="flex items-center gap-2">
+            ${
+              !notifGranted
+                ? `<button onclick="requestBrowserNotificationPermission()" class="py-1.5 px-2.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold flex items-center gap-1">
+                     <i class="fa-solid fa-bell"></i><span>通知をONにする</span>
+                   </button>`
+                : `<span class="text-[11px] text-emerald-600 font-bold"><i class="fa-solid fa-bell-concierge mr-1"></i>通知ON</span>`
+            }
+            <button onclick="openCloudSettingsModal()" class="py-1.5 px-2.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold">
+              同期設定
+            </button>
+          </div>
+        </section>
+
+        <!-- 今月の支払い予定サマリー -->
+        <section class="bg-gradient-to-br from-slate-800 to-indigo-950 rounded-3xl p-5 text-white shadow-md">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <span class="inline-block bg-indigo-500/30 border border-indigo-400/30 text-indigo-200 text-xs font-bold px-3 py-1 rounded-full mb-2">
+                今月の確定支払い予定額（月末渡し）
+              </span>
+              <div class="flex items-baseline gap-1">
+                <span class="text-4xl font-bold tracking-tight">${confirmedTotal.toLocaleString()}</span>
+                <span class="text-base font-bold text-slate-300">円</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-1">承認済み ${approved.length}件</p>
+            </div>
+
+            <div class="bg-white/10 rounded-2xl p-3.5 border border-white/10 sm:min-w-[165px]">
+              <div class="text-xs text-amber-300 font-bold">未承認の申請</div>
+              <div class="text-2xl font-bold text-white mt-0.5">
+                ${pending.length}<span class="text-xs font-normal ml-1">件（+${pendingTotal.toLocaleString()}円）</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 承認待ちリスト -->
+        <section class="bg-white rounded-3xl p-5 shadow-sm border-2 ${pending.length > 0 ? 'border-amber-300' : 'border-slate-200/80'}">
+          <div class="flex items-center justify-between mb-3.5">
+            <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+              <i class="fa-solid fa-bell text-amber-500"></i>
+              <span>こどもからの申請（承認待ち）</span>
+            </h2>
+            <span class="${pending.length > 0 ? 'bg-rose-500 text-white' : 'bg-slate-100 text-slate-500'} text-xs font-bold px-2.5 py-0.5 rounded-full">
+              ${pending.length}件
+            </span>
+          </div>
+          <div class="space-y-3">
+            ${pendingListHtml}
+          </div>
+        </section>
+
+        <!-- 月末精算セクション -->
+        <section class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80">
+          <h2 class="text-base font-bold text-slate-800 mb-1.5 flex items-center gap-2">
+            <i class="fa-solid fa-hand-holding-dollar text-emerald-600"></i>
+            <span>月末のお小遣い精算</span>
+          </h2>
+          <p class="text-xs text-slate-500 mb-4 leading-relaxed">
+            月末にお子さまへ <strong>${confirmedTotal.toLocaleString()}円</strong> を渡したら、下のボタンで支払い完了を記録し今月分をリセットします。
+          </p>
+          <button
+            onclick="openSettleModal()"
+            ${confirmedTotal <= 0 ? 'disabled' : ''}
+            class="w-full py-3.5 px-4 rounded-2xl font-bold text-sm text-white bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] transition shadow-sm flex items-center justify-center gap-2 disabled:opacity-40 disabled:pointer-events-none"
+          >
+            <i class="fa-solid fa-check-double"></i>
+            <span>月末の精算をする（支払い完了＆今月分リセット）</span>
+          </button>
+        </section>
+
+        <!-- 今月のお手伝い履歴 -->
+        <section class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80">
+          <h2 class="text-base font-bold text-slate-800 mb-3 flex items-center gap-2">
+            <i class="fa-solid fa-list-check text-indigo-600"></i>
+            <span>今月のお手伝い履歴</span>
+          </h2>
+          <div class="space-y-2">
+            ${historyListHtml}
+          </div>
+        </section>
+
+        <!-- 過去の月末精算履歴 -->
+        <section class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80">
+          <h2 class="text-base font-bold text-slate-800 mb-3 flex items-center gap-2">
+            <i class="fa-solid fa-receipt text-slate-500"></i>
+            <span>過去の月末精算履歴</span>
+          </h2>
+          <div class="space-y-2">
+            ${payoutListHtml}
+          </div>
+        </section>
+
+        <!-- 保護者設定メニュー -->
+        <section class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80 space-y-3">
+          <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-gear text-slate-600"></i>
+            <span>保護者設定・テスト操作</span>
+          </h2>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+            <button onclick="openChangePinModal()" class="py-3 px-4 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-2 border border-indigo-200">
+              <i class="fa-solid fa-key"></i>
+              <span>暗証番号(PIN)変更（現在: ${sharedData.parentPin}）</span>
+            </button>
+
+            <button onclick="advanceDay()" class="py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-2 border border-slate-200">
+              <i class="fa-solid fa-forward-step text-indigo-600"></i>
+              <span>翌日へ進める（1日2回制限リセット）</span>
+            </button>
+          </div>
+
+          <div class="pt-2 text-right">
+            <button onclick="openResetDataModal()" class="text-xs text-slate-400 hover:text-rose-600 underline">
+              すべてのデータを初期化する
+            </button>
+          </div>
+        </section>
+      `;
+    }
+
+    // =========================================================================
+    // 全体レンダリング＆接続ステータスバッジ更新
+    // =========================================================================
+    function renderSyncBadges() {
+      const gateStatus = document.getElementById('gate-sync-status');
+      const childBadge = document.getElementById('child-sync-badge');
+      const parentBadge = document.getElementById('parent-sync-badge');
+      const splitBadge = document.getElementById('split-sync-badge');
+
+      if (syncState.mode === 'connected') {
+        const fam = sanitizeFamilyId(cloudSettings.familyId);
+        gateStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span><span class="text-emerald-700">クラウド共有中 (${fam})</span>`;
+        if (childBadge) {
+          childBadge.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
+          childBadge.innerHTML = `<i class="fa-solid fa-cloud mr-0.5"></i>共有中`;
+        }
+        if (parentBadge) {
+          parentBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30';
+          parentBadge.textContent = `クラウド同期中`;
+        }
+        if (splitBadge) {
+          splitBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white';
+          splitBadge.textContent = `クラウド同期中 (${fam})`;
+        }
+      } else if (syncState.mode === 'connecting') {
+        gateStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping"></span><span class="text-amber-700">クラウド接続中...</span>`;
+        if (childBadge) {
+          childBadge.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700';
+          childBadge.textContent = '接続中';
+        }
+        if (parentBadge) {
+          parentBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200';
+          parentBadge.textContent = '接続中...';
+        }
+        if (splitBadge) {
+          splitBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-600 text-white';
+          splitBadge.textContent = '接続中...';
+        }
+      } else if (syncState.mode === 'error') {
+        gateStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span><span class="text-rose-600">接続エラー（設定を確認）</span>`;
+        if (childBadge) {
+          childBadge.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700';
+          childBadge.textContent = '接続エラー';
+        }
+        if (parentBadge) {
+          parentBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/30 text-rose-200';
+          parentBadge.textContent = '接続エラー';
+        }
+        if (splitBadge) {
+          splitBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-600 text-white';
+          splitBadge.textContent = '接続エラー';
+        }
+      } else {
+        gateStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span><span class="text-slate-600">デモモード（この端末内のみ）</span>`;
+        if (childBadge) {
+          childBadge.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600';
+          childBadge.textContent = 'デモモード';
+        }
+        if (parentBadge) {
+          parentBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-700 text-slate-300';
+          parentBadge.textContent = 'デモモード';
+        }
+        if (splitBadge) {
+          splitBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-700 text-slate-200';
+          splitBadge.textContent = 'デモモード（端末内）';
+        }
+      }
+    }
+
+    function renderAll() {
+      const gateEl = document.getElementById('screen-gate');
+      const childEl = document.getElementById('screen-child');
+      const parentEl = document.getElementById('screen-parent');
+      const splitEl = document.getElementById('screen-split');
+
+      gateEl.classList.add('hidden');
+      childEl.classList.add('hidden');
+      parentEl.classList.add('hidden');
+      splitEl.classList.add('hidden');
+
+      renderSyncBadges();
+
+      const formattedDate = formatDateJP(sharedData.simulatedDate);
+      const pendingCount = sharedData.records.filter(r => r.status === 'pending').length;
+
+      if (currentScreen === 'gate') {
+        gateEl.classList.remove('hidden');
+        document.getElementById('gate-pin-hint').textContent = sharedData.parentPin || '1234';
+        const gateBadge = document.getElementById('gate-pending-badge');
+        if (pendingCount > 0) {
+          gateBadge.textContent = `${pendingCount}件待ち`;
+          gateBadge.classList.remove('hidden');
+        } else {
+          gateBadge.classList.add('hidden');
+        }
+      } else if (currentScreen === 'child') {
+        childEl.classList.remove('hidden');
+        document.getElementById('child-date-display').textContent = formattedDate;
+        document.getElementById('child-main-mount').innerHTML = buildChildViewHTML();
+      } else if (currentScreen === 'parent') {
+        parentEl.classList.remove('hidden');
+        document.getElementById('parent-date-display').textContent = formattedDate;
+        document.getElementById('parent-main-mount').innerHTML = buildParentViewHTML();
+      } else if (currentScreen === 'split') {
+        splitEl.classList.remove('hidden');
+        document.getElementById('split-date-display').textContent = formattedDate;
+        document.getElementById('split-parent-badge').textContent = `未承認 ${pendingCount}件`;
+        document.getElementById('split-child-mount').innerHTML = buildChildViewHTML();
+        document.getElementById('split-parent-mount').innerHTML = buildParentViewHTML();
+      }
+    }
+
+    // =========================================================================
+    // 初期化起動
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', async () => {
+      loadSettingsFromStorage();
+      try {
+        const savedRole = sessionStorage.getItem(SESSION_ROLE_KEY);
+        if (savedRole && ['gate', 'child', 'parent', 'split'].includes(savedRole)) {
+          currentScreen = savedRole;
+        }
+      } catch (e) {}
+
+      renderAll();
+
+      if (cloudSettings.enabled && cloudSettings.firebaseConfig) {
+        await connectToFirebase();
+      }
+    });
+  </script>
+</body>
+</html>
